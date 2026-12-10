@@ -1,0 +1,41 @@
+name: Build Windows executable
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          architecture: x64
+      - name: Check syntax and install build tool
+        run: |
+          python -m py_compile throughput_studio.py
+          python -m pip install pyinstaller==6.22.3
+      - name: Build Windows executable
+        run: python -m PyInstaller --noconfirm --clean --onefile --windowed --name ThroughputStudio throughput_studio.py
+      - name: Prepare release files
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path release -Force | Out-Null
+          Copy-Item dist/ThroughputStudio.exe release/
+          Copy-Item README.md, README.pt-BR.md, LICENSE -Destination release/
+          Copy-Item docs -Destination release/ -Recurse
+          $hash = (Get-FileHash release/ThroughputStudio.exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  ThroughputStudio.exe" | Set-Content release/SHA256SUMS.txt -Encoding ascii
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ThroughputStudio-windows-x64
+          path: release/
+          if-no-files-found: error
+          retention-days: 14
